@@ -1,0 +1,7 @@
+flowchart LR
+  accTitle: The game thread sends commands and polls for messages, and libnanocode's own threads run the agent, call the model, run Code Mode cells and write SQLite
+  game[Game thread] -->|nanocode_send| library[libnanocode]
+  library -->|nanocode_poll| game
+  library -->|HTTPS| model[Model API]
+  library -->|cells| quickjs[QuickJS]
+  library -->|journal| sqlite[(SQLite file)]

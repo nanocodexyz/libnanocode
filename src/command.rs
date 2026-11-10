@@ -1,0 +1,220 @@
+use std::sync::Arc;
+
+use serde::Deserialize;
+use serde_json::Value;
+
+use crate::{bridge::Host, config::Configuration, session};
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Command {
+    Models {},
+    Sessions {},
+    Open(Box<Configuration>),
+    Close {
+        session: String,
+    },
+    Submit {
+        session: String,
+        request_id: String,
+        prompt: String,
+        #[serde(default)]
+        images: Vec<String>,
+        #[serde(default)]
+        files: Vec<session::PromptFile>,
+        #[serde(default)]
+        metadata: Value,
+    },
+    Steer {
+        session: String,
+        request_id: String,
+        prompt: String,
+        #[serde(default)]
+        images: Vec<String>,
+        #[serde(default)]
+        files: Vec<session::PromptFile>,
+        #[serde(default)]
+        into: Option<String>,
+    },
+    MoveQueued {
+        session: String,
+        request_id: String,
+        #[serde(default)]
+        into: Option<String>,
+    },
+    Replace {
+        session: String,
+        request_id: String,
+        edit_id: String,
+        text: String,
+    },
+    Cancel {
+        session: String,
+        request_id: String,
+    },
+    Turn {
+        session: String,
+        request_id: String,
+    },
+    Pending {
+        session: String,
+    },
+    Page {
+        session: String,
+        #[serde(default)]
+        after: u64,
+        limit: usize,
+        #[serde(default)]
+        request_id: Option<String>,
+        #[serde(default)]
+        max_bytes: Option<usize>,
+    },
+    Settings {
+        session: String,
+        #[serde(default)]
+        thinking: Option<String>,
+        #[serde(default)]
+        service_tier: Option<sdk::ServiceTier>,
+    },
+    Compact {
+        session: String,
+    },
+    Preconnect {
+        session: String,
+    },
+    Checkpoint {
+        session: String,
+    },
+    Settle {
+        session: String,
+    },
+    InterruptSubagent {
+        session: String,
+        agent_id: u64,
+    },
+    CloseSubagent {
+        session: String,
+        agent_id: u64,
+    },
+    Reply {
+        id: u64,
+        #[serde(default)]
+        ok: Option<Value>,
+        #[serde(default)]
+        error: Option<String>,
+    },
+}
+
+pub async fn execute(host: &Arc<Host>, command: Command) -> Result<Value, String> {
+    match command {
+        Command::Models {} => Ok(crate::catalog::models()),
+        Command::Sessions {} => session::list(host).await,
+        Command::Open(config) => session::open(host, *config).await,
+        Command::Close { session } => session::close(host, &session).await,
+        Command::Submit {
+            session,
+            request_id,
+            prompt,
+            images,
+            files,
+            metadata,
+        } => {
+            host.sessions
+                .get(&session)?
+                .submit(host, request_id, prompt, images, files, metadata)
+                .await
+        }
+        Command::Steer {
+            session,
+            request_id,
+            prompt,
+            images,
+            files,
+            into,
+        } => {
+            host.sessions
+                .get(&session)?
+                .steer(&request_id, prompt, images, files, into.as_deref())
+                .await
+        }
+        Command::MoveQueued {
+            session,
+            request_id,
+            into,
+        } => {
+            host.sessions
+                .get(&session)?
+                .move_queued(&request_id, into.as_deref())
+                .await
+        }
+        Command::Replace {
+            session,
+            request_id,
+            edit_id,
+            text,
+        } => {
+            host.sessions
+                .get(&session)?
+                .replace(host, &request_id, &edit_id, &text)
+                .await
+        }
+        Command::Cancel {
+            session,
+            request_id,
+        } => host.sessions.get(&session)?.cancel(&request_id).await,
+        Command::Turn {
+            session,
+            request_id,
+        } => host.sessions.get(&session)?.turn(&request_id).await,
+        Command::Pending { session } => host.sessions.get(&session)?.pending().await,
+        Command::Page {
+            session,
+            after,
+            limit,
+            request_id,
+            max_bytes,
+        } => {
+            host.sessions
+                .get(&session)?
+                .page(after, limit, request_id.as_deref(), max_bytes)
+                .await
+        }
+        Command::Settings {
+            session,
+            thinking,
+            service_tier,
+        } => {
+            host.sessions
+                .get(&session)?
+                .settings(thinking, service_tier)
+                .await
+        }
+        Command::Compact { session } => host.sessions.get(&session)?.compact().await,
+        Command::Preconnect { session } => host.sessions.get(&session)?.preconnect().await,
+        Command::Checkpoint { session } => host.sessions.get(&session)?.checkpoint().await,
+        Command::Settle { session } => host
+            .sessions
+            .get(&session)?
+            .inbox
+            .settle()
+            .await
+            .map(Value::Bool)
+            .map_err(session::text),
+        Command::InterruptSubagent { session, agent_id } => {
+            host.sessions
+                .get(&session)?
+                .interrupt_subagent(agent_id)
+                .await
+        }
+        Command::CloseSubagent { session, agent_id } => {
+            host.sessions.get(&session)?.close_subagent(agent_id).await
+        }
+        Command::Reply { id, ok, error } => {
+            let result = match error {
+                Some(error) => Err(error),
+                None => Ok(ok.unwrap_or(Value::Null)),
+            };
+            Ok(Value::Bool(host.resolve(id, result)))
+        }
+    }
+}

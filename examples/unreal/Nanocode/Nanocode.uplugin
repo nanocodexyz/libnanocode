@@ -1,0 +1,19 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0",
+  "FriendlyName": "Nanocode",
+  "Description": "nanocode agents inside the game process, polled on the game thread.",
+  "Category": "AI",
+  "CreatedBy": "nanocode",
+  "CreatedByURL": "https://nanocode.xyz",
+  "DocsURL": "https://github.com/nanocodexyz/libnanocode",
+  "CanContainContent": false,
+  "Modules": [
+    {
+      "Name": "Nanocode",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ]
+}
