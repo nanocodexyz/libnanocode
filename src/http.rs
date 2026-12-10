@@ -8,7 +8,7 @@ use sdk::{
     http::{self as layer, BoxFuture, Layer, Next},
 };
 
-pub struct Headers(pub http::HeaderMap);
+pub struct Headers(pub nanocode_http::types::HeaderMap);
 
 impl Layer for Headers {
     fn send<'a>(
@@ -25,21 +25,21 @@ impl Layer for Headers {
 
 pub struct Transport<L> {
     layer: L,
-    client: reqwest::Client,
+    client: nanocode_http::Client,
 }
 
 impl<L: Layer> Transport<L> {
     pub fn new(layer: L) -> Self {
         Self {
             layer,
-            client: reqwest::Client::new(),
+            client: nanocode_http::Client::new(),
         }
     }
 }
 
 struct Layered<'a, L> {
     layer: &'a L,
-    client: &'a reqwest::Client,
+    client: &'a nanocode_http::Client,
 }
 
 impl<L: Layer> layer::Sender for Layered<'_, L> {
@@ -48,7 +48,7 @@ impl<L: Layer> layer::Sender for Layered<'_, L> {
         request: layer::Request,
     ) -> BoxFuture<'_, Result<layer::Response, layer::Error>> {
         Box::pin(async move {
-            let sender = nanocode_http::ReqwestSender::new(self.client);
+            let sender = nanocode_http::ClientSender::new(self.client);
             self.layer.send(request, Next::new(&sender)).await
         })
     }

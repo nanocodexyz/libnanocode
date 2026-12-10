@@ -17,19 +17,28 @@ doctest = false
 bench = false
 
 [dependencies]
-sdk = { package = "nanocode", path = "../nanocodex/crates/nanocode", default-features = false, features = ["local-cells"] }
+sdk = { package = "nanocode", path = "../nanocodex/crates/nanocode", default-features = false, features = ["local-cells", "subagents"] }
 nanocode-code-mode = { path = "../nanocodex/crates/runtime/code-mode" }
 nanocode-sync = { path = "../nanocodex/crates/core/sync" }
 nanocode-process-contracts = { path = "../nanocodex/crates/core/process" }
 nanocode-http = { path = "../nanocodex/crates/core/http" }
 crossbeam-queue = "0.3.12"
-http = "1.3.1"
-reqwest = { version = "0.13.4", default-features = false, features = ["json", "stream", "rustls-no-provider"] }
+
 rquickjs = { version = "0.14.0", features = ["rust-alloc"] }
 rusqlite = { version = "0.38", features = ["bundled"] }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.149", features = ["raw_value"] }
 tokio = { version = "1.48.0", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
+
+[patch.crates-io]
+serde_derive = { path = "../nanocodex/crates/core/serde-derive" }
+serde = { path = "../nanocodex/crates/patches/serde" }
+serde_core = { path = "../nanocodex/crates/patches/serde_core" }
+serde_json = { path = "../nanocodex/crates/patches/serde_json" }
+itoa = { path = "../nanocodex/crates/core/itoa" }
+memchr = { path = "../nanocodex/crates/core/memchr" }
+indexmap = { path = "../nanocodex/crates/core/indexmap" }
+unicode-normalization = { path = "../nanocodex/crates/core/unicode-normalization" }
 
 [profile.dev]
 debug = false

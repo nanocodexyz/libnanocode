@@ -134,5 +134,6 @@ pub unsafe extern "C" fn nanocode_set_allocator(allocator: *const Allocator) -> 
     }
     unsafe { (*HOOKS.0.get()).write(*allocator) };
     STATE.store(HOOKED, Ordering::Release);
+    assert_eq!(STATE.load(Ordering::Acquire), HOOKED);
     true
 }

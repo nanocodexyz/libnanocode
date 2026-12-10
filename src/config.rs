@@ -236,7 +236,7 @@ pub fn claude_client(config: &Configuration) -> Result<ClaudeClient, String> {
 pub fn codex_client(config: &Configuration, model: Model) -> Result<OpenAi, String> {
     let builder = match &config.auth {
         Auth::ApiKey(key) => {
-            let client = reqwest::Client::builder()
+            let client = nanocode_http::ClientBuilder::new()
                 .connect_timeout(CONNECT_TIMEOUT)
                 .read_timeout(IDLE_TIMEOUT)
                 .build()
@@ -265,11 +265,12 @@ pub fn codex_web_search(config: &Configuration) -> Result<Arc<dyn sdk::Tool>, St
     let headers = match &config.auth {
         Auth::Headers(headers) => header_map(headers)?,
         Auth::ApiKey(key) => {
-            let mut headers = http::HeaderMap::new();
-            let mut value = http::HeaderValue::from_str(&format!("Bearer {key}"))
-                .map_err(|error| error.to_string())?;
+            let mut headers = nanocode_http::types::HeaderMap::new();
+            let mut value =
+                nanocode_http::types::header::HeaderValue::from_str(&format!("Bearer {key}"))
+                    .map_err(|error| error.to_string())?;
             value.set_sensitive(true);
-            headers.insert(http::header::AUTHORIZATION, value);
+            headers.insert(nanocode_http::types::header::AUTHORIZATION, value);
             headers
         }
     };
@@ -289,12 +290,14 @@ fn messages_url(base: &str) -> String {
     }
 }
 
-fn header_map(headers: &BTreeMap<String, String>) -> Result<http::HeaderMap, String> {
-    let mut map = http::HeaderMap::new();
+fn header_map(
+    headers: &BTreeMap<String, String>,
+) -> Result<nanocode_http::types::HeaderMap, String> {
+    use nanocode_http::types::header::{HeaderName, HeaderValue};
+    let mut map = nanocode_http::types::HeaderMap::new();
     for (name, value) in headers {
-        let name =
-            http::HeaderName::from_bytes(name.as_bytes()).map_err(|error| error.to_string())?;
-        let mut value = http::HeaderValue::from_str(value).map_err(|error| error.to_string())?;
+        let name = HeaderName::from_bytes(name.as_bytes()).map_err(|error| error.to_string())?;
+        let mut value = HeaderValue::from_str(value).map_err(|error| error.to_string())?;
         value.set_sensitive(true);
         map.insert(name, value);
     }

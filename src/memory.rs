@@ -64,6 +64,7 @@ unsafe extern "C" fn initialize(_: *mut c_void) -> c_int {
 unsafe extern "C" fn shutdown(_: *mut c_void) {}
 
 pub fn install() -> Result<(), StoreError> {
+    assert!(HEADER.is_power_of_two());
     static INSTALLED: OnceLock<c_int> = OnceLock::new();
     let code = *INSTALLED.get_or_init(|| {
         if !crate::allocator::hooked() {

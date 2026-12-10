@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::BTreeMap,
     ffi::c_void,
     path::PathBuf,
     sync::{
@@ -75,7 +75,7 @@ pub struct Start {
 
 pub struct Host {
     outlet: Outlet,
-    calls: Atom<HashMap<u64, Arc<Slot<Pending>>>>,
+    calls: Atom<BTreeMap<u64, Arc<Slot<Pending>>>>,
     next: AtomicU64,
     pub data_dir: PathBuf,
     pub sqlite: SqliteOptions,
@@ -110,6 +110,7 @@ impl Host {
 
     pub async fn call(&self, kind: &str, body: Value) -> Result<Value, String> {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
+        assert!(id > 0);
         let (sender, receiver) = oneshot::channel();
         let slot = Arc::new(Slot::new(Some(sender)));
         self.calls.update(|calls| {

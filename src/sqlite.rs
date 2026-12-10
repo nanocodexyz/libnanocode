@@ -48,6 +48,8 @@ impl SqliteSql {
         path: impl AsRef<Path>,
         options: SqliteOptions,
     ) -> Result<Self, StoreError> {
+        const { assert!(JOB_CAPACITY > 0) };
+        const { assert!(STATEMENT_CACHE > 0) };
         crate::memory::install()?;
         let path = path.as_ref().to_owned();
         let (opened, ready) = oneshot::channel();
@@ -125,6 +127,10 @@ impl Sql for SqliteSql {
             .iter()
             .all(|statement| statement.sql.starts_with("SELECT"));
         self.send(reads, statements)
+    }
+
+    fn call_bound(&self) -> Option<std::time::Duration> {
+        None
     }
 
     fn run<'a>(
@@ -288,6 +294,7 @@ fn run(
     statements: &[(&'static str, Vec<String>)],
     behavior: TransactionBehavior,
 ) -> Rows {
+    assert!(!statements.is_empty());
     let transaction = connection
         .transaction_with_behavior(behavior)
         .map_err(not_committed)?;

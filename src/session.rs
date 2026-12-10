@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::BTreeMap,
     path::Path,
     sync::{
         Arc, Weak,
@@ -17,8 +17,8 @@ use sdk::{
     backend::Prompt,
     backend::ToolCollection as _,
     durability::{
-        InitialSettings, SessionRecord, SessionStore, Sql, SqlRow, SqlStatement, SqlStore,
-        StoreError, StoreFuture,
+        InitialSettings, Migrated, SessionRecord, SessionStore, Sql, SqlRow, SqlStatement,
+        SqlStore, StoreError, StoreFuture,
     },
     session_host::{
         Driven, InboxError, InboxHost, LogEntry, LoggedEvent, MovedQueued, Replaced, SessionLog,
@@ -46,6 +46,10 @@ impl Sql for Shared {
     ) -> StoreFuture<'a, Result<Vec<Vec<SqlRow>>, StoreError>> {
         self.0.transaction(operation, statements)
     }
+
+    fn call_bound(&self) -> Option<Duration> {
+        None
+    }
 }
 
 pub struct Storage {
@@ -63,8 +67,12 @@ impl Storage {
         Ok(Self { sql, store })
     }
 
-    pub fn log(&self, scope: &str) -> Arc<SessionLog<Shared>> {
-        Arc::new(SessionLog::new(Arc::new(self.sql.clone()), scope))
+    pub async fn migrate(&self) -> Result<Migrated, StoreError> {
+        SessionLog::<Shared>::migrate(&self.sql).await
+    }
+
+    pub fn log(&self, scope: &str, migrated: &Migrated) -> Arc<SessionLog<Shared>> {
+        Arc::new(SessionLog::new(Arc::new(self.sql.clone()), scope, migrated))
     }
 }
 
@@ -83,7 +91,7 @@ pub struct Session {
 }
 
 #[derive(Default)]
-pub struct Sessions(Atom<HashMap<String, Arc<Session>>>);
+pub struct Sessions(Atom<BTreeMap<String, Arc<Session>>>);
 
 impl Sessions {
     pub fn get(&self, id: &str) -> Result<Arc<Session>, String> {
@@ -157,6 +165,7 @@ pub fn described(record: &TurnRecord) -> Result<Value, String> {
 }
 
 pub async fn open(host: &Arc<Host>, config: Configuration) -> Result<Value, String> {
+    assert!(!config.session_id.is_empty());
     if config.fork.is_none()
         && let Ok(existing) = host.sessions.get(&config.session_id)
     {
@@ -273,8 +282,8 @@ pub async fn open(host: &Arc<Host>, config: Configuration) -> Result<Value, Stri
             thinking: thinking.unwrap_or_else(|| model.default_thinking()),
             service_tier: config.service_tier.unwrap_or_default(),
         });
-    let log = storage.log(&session_id);
-    log.migrate().await.map_err(text)?;
+    let migrated = storage.migrate().await.map_err(text)?;
+    let log = storage.log(&session_id, &migrated);
     let (inbox, pump) = match TurnInbox::open(
         (*runtime).clone(),
         &storage.store,
@@ -346,8 +355,8 @@ async fn forked(
         }
         None => u64::MAX,
     };
-    let log = storage.log(&id);
-    log.migrate().await.map_err(text)?;
+    let migrated = storage.migrate().await.map_err(text)?;
+    let log = storage.log(&id, &migrated);
     let mut after = 0;
     loop {
         let page = parent.inbox.log().page(after, 500).await.map_err(text)?;
@@ -550,6 +559,7 @@ impl Session {
         request_id: Option<&str>,
         max_bytes: Option<usize>,
     ) -> Result<Value, String> {
+        assert!(limit > 0);
         let log = self.inbox.log();
         let page = match (request_id, max_bytes) {
             (Some(request_id), Some(bytes)) => {
