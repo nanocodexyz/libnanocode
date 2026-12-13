@@ -1,10 +1,10 @@
 <h1 align="center">libnanocode</h1>
 
 <p align="center">
-  <a href="https://nanocode.xyz/experiments/one-sdk-every-language">How It Works</a> · <a href="https://nanocode.xyz/docs">Docs</a> · <a href="https://github.com/nanocodexyz/nanocode">SDK</a>
+  <a href="https://nanocode.xyz/experiments/one-sdk-every-language">How It Works</a> · <a href="https://nanocode.xyz/docs">Docs</a> · <a href="https://github.com/nanocodexyz/nanocode">Core Repo</a>
 </p>
 
-[nanocode](https://nanocode.xyz) agents in C: the Rust SDK compiled into one library with a header of five functions. It runs inside the host's process, a game engine's included. The game thread polls for messages, the library keeps to its own threads, and its memory comes from the allocator the game gives it.
+[nanocode](https://nanocode.xyz) agents in C: the Nanocode durable agent harness compiled into one C library with a header of five functions. It runs inside the host's process, a game engine's included. The game thread polls for messages, the library keeps to its own threads, and its memory comes from the allocator the game gives it.
 
 <p align="center">
   <img alt="The game thread sends commands and polls for messages, and libnanocode's own threads run the agent, call the model, run Code Mode cells and write SQLite" src="assets/embed.svg" />
